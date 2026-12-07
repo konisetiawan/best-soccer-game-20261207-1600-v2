@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Emberfield — a golden-hour street soccer match</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #0b0f14;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      gap: 10px;
+      color: #d7dde5;
+      text-align: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      background: #101820;
+      border-radius: 10px;
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      color: #8a97a5;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="1280" height="720"></canvas>
+  <p>WASD move · Space shoot (hold to charge) · X pass · Shift sprint · Click pass</p>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
