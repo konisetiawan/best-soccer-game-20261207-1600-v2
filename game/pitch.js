@@ -1,152 +1,158 @@
-export const FIELD = { minX: 100, maxX: 1180, minY: 110, maxY: 610, goalTop: 300, goalBottom: 420, goalDepth: 26, postR: 6, cx: 640, cy: 360 };
+export const FIELD = {
+  minX: 100,
+  maxX: 1180,
+  minY: 110,
+  maxY: 610,
+  goalTop: 300,
+  goalBottom: 420,
+  goalDepth: 26,
+  postR: 6,
+  cx: 640,
+  cy: 360,
+};
 
-function netForGoal(ctx, goalX, dir) {
-  const top = FIELD.goalTop;
-  const height = FIELD.goalBottom - FIELD.goalTop;
-  const left = dir < 0 ? goalX - FIELD.goalDepth : goalX;
-  const width = FIELD.goalDepth;
+function drawGoal(ctx, leftEnd) {
+  const x0 = leftEnd ? FIELD.minX - FIELD.goalDepth : FIELD.maxX;
+  const x1 = leftEnd ? FIELD.minX : FIELD.maxX + FIELD.goalDepth;
+  const y0 = FIELD.goalTop;
+  const y1 = FIELD.goalBottom;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left, top, width, height);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(230, 240, 225, 0.10)';
-  ctx.fillRect(left, top, width, height);
+  ctx.fillStyle = 'rgba(235, 242, 222, 0.18)';
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1;
-  for (let x = left; x <= left + width; x += 9) {
+  for (let x = x0 + 9; x < x1; x += 9) {
     ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, top + height);
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y1);
     ctx.stroke();
   }
-  for (let y = top; y <= top + height; y += 9) {
+  for (let y = y0 + 9; y < y1; y += 9) {
     ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.lineTo(left + width, y);
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x1, y);
     ctx.stroke();
   }
-  ctx.restore();
 
-  ctx.strokeStyle = 'rgba(185, 198, 185, 0.9)';
+  ctx.strokeStyle = '#65705f';
   ctx.lineWidth = 2;
-  ctx.strokeRect(left + 0.5, top + 0.5, width - 1, height - 1);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#6f776f';
-  ctx.lineWidth = 2;
-  for (const y of [FIELD.goalTop, FIELD.goalBottom]) {
-    ctx.beginPath();
-    ctx.arc(goalX, y, FIELD.postR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(goalX, FIELD.goalTop);
-  ctx.lineTo(goalX, FIELD.goalBottom);
+  ctx.moveTo(leftEnd ? FIELD.minX : FIELD.maxX, y0);
+  ctx.lineTo(leftEnd ? FIELD.minX : FIELD.maxX, y1);
   ctx.stroke();
+
+  for (const y of [y0, y1]) {
+    ctx.beginPath();
+    ctx.arc(leftEnd ? FIELD.minX : FIELD.maxX, y, FIELD.postR, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#777b76';
+    ctx.stroke();
+  }
 }
 
 export function drawPitch(ctx, time) {
-  const { minX, maxX, minY, maxY, cx, cy } = FIELD;
-  const width = maxX - minX;
-  const height = maxY - minY;
-  const stripe = width / 12;
-
   ctx.fillStyle = '#2a2118';
   ctx.fillRect(0, 0, 1280, 720);
 
-  for (let i = 0; i < 12; i++) {
+  const stripeWidth = (FIELD.maxX - FIELD.minX) / 12;
+  for (let i = 0; i < 12; i += 1) {
     ctx.fillStyle = i % 2 === 0 ? '#43a34e' : '#389147';
-    ctx.fillRect(minX + i * stripe, minY, stripe, height);
+    ctx.fillRect(FIELD.minX + i * stripeWidth, FIELD.minY, stripeWidth + 0.5, FIELD.maxY - FIELD.minY);
   }
 
-  ctx.lineWidth = 3;
+  drawGoal(ctx, true);
+  drawGoal(ctx, false);
+
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.strokeRect(minX, minY, width, height);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(FIELD.minX, FIELD.minY, FIELD.maxX - FIELD.minX, FIELD.maxY - FIELD.minY);
 
   ctx.beginPath();
-  ctx.moveTo(cx, minY);
-  ctx.lineTo(cx, maxY);
+  ctx.moveTo(FIELD.cx, FIELD.minY);
+  ctx.lineTo(FIELD.cx, FIELD.maxY);
   ctx.stroke();
-
   ctx.beginPath();
-  ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+  ctx.arc(FIELD.cx, FIELD.cy, 80, 0, Math.PI * 2);
   ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.beginPath();
-  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.arc(FIELD.cx, FIELD.cy, 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
   ctx.fill();
 
-  const boxWidth = 150;
+  const boxTop = FIELD.cy - 130;
   const boxHeight = 260;
-  const areaWidth = 70;
+  const areaTop = FIELD.cy - 80;
   const areaHeight = 160;
-  ctx.strokeRect(minX, cy - boxHeight / 2, boxWidth, boxHeight);
-  ctx.strokeRect(maxX - boxWidth, cy - boxHeight / 2, boxWidth, boxHeight);
-  ctx.strokeRect(minX, cy - areaHeight / 2, areaWidth, areaHeight);
-  ctx.strokeRect(maxX - areaWidth, cy - areaHeight / 2, areaWidth, areaHeight);
+  ctx.strokeRect(FIELD.minX, boxTop, 150, boxHeight);
+  ctx.strokeRect(FIELD.maxX - 150, boxTop, 150, boxHeight);
+  ctx.strokeRect(FIELD.minX, areaTop, 70, areaHeight);
+  ctx.strokeRect(FIELD.maxX - 70, areaTop, 70, areaHeight);
 
-  const spotInset = 105;
+  const leftSpotX = FIELD.minX + 105;
+  const rightSpotX = FIELD.maxX - 105;
+  for (const x of [leftSpotX, rightSpotX]) {
+    ctx.beginPath();
+    ctx.arc(x, FIELD.cy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.beginPath();
-  ctx.arc(minX + spotInset, cy, 90, -Math.PI / 3, Math.PI / 3);
+  ctx.arc(leftSpotX, FIELD.cy, 90, -Math.PI / 3, Math.PI / 3);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(maxX - spotInset, cy, 90, (Math.PI * 2) / 3, (Math.PI * 4) / 3);
+  ctx.arc(rightSpotX, FIELD.cy, 90, (2 * Math.PI) / 3, (4 * Math.PI) / 3);
   ctx.stroke();
 
-  const corner = 18;
-  ctx.beginPath();
-  ctx.arc(minX, minY, corner, 0, Math.PI / 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(maxX, minY, corner, Math.PI / 2, Math.PI);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(maxX, maxY, corner, Math.PI, Math.PI * 1.5);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(minX, maxY, corner, Math.PI * 1.5, Math.PI * 2);
-  ctx.stroke();
+  const cornerR = 18;
+  const corners = [
+    [FIELD.minX, FIELD.minY, 0, Math.PI / 2],
+    [FIELD.maxX, FIELD.minY, Math.PI / 2, Math.PI],
+    [FIELD.maxX, FIELD.maxY, Math.PI, (3 * Math.PI) / 2],
+    [FIELD.minX, FIELD.maxY, (3 * Math.PI) / 2, Math.PI * 2],
+  ];
+  for (const [x, y, start, end] of corners) {
+    ctx.beginPath();
+    ctx.arc(x, y, cornerR, start, end);
+    ctx.stroke();
+  }
 
   ctx.strokeStyle = '#20242a';
   ctx.lineWidth = 5;
-  ctx.strokeRect(minX - 6, minY - 6, width + 12, height + 12);
-
-  netForGoal(ctx, minX, -1);
-  netForGoal(ctx, maxX, 1);
+  ctx.strokeRect(FIELD.minX - 6, FIELD.minY - 6,
+    FIELD.maxX - FIELD.minX + 12, FIELD.maxY - FIELD.minY + 12);
 }
-const CROWD_COLORS = ['#ff9f43', '#0fb5ae', '#f5f0e6', '#e8413f', '#ffd32a', '#7b61ff'];
 
 export class Crowd {
   constructor() {
     this.dots = [];
     this.excitement = 0;
-
+    const colors = ['#ff9f43', '#0fb5ae', '#f5f0e6', '#e8413f', '#ffd32a', '#7b61ff'];
     const stands = [
-      { count: 105, x: (i) => 12 + ((i * 37) % 1256), y: (i) => 22 + ((i * 53) % 68) },
-      { count: 105, x: (i) => 12 + ((i * 41) % 1256), y: (i) => 632 + ((i * 53) % 68) },
-      { count: 105, x: (i) => 12 + ((i * 37) % 72), y: (i) => 22 + ((i * 47) % 676) },
-      { count: 105, x: (i) => 1196 + ((i * 37) % 72), y: (i) => 22 + ((i * 47) % 676) }
+      { x: 8, y: 18, width: 1264, height: 74, horizontal: true },
+      { x: 8, y: 628, width: 1264, height: 74, horizontal: true },
+      { x: 8, y: 110, width: 80, height: 500, horizontal: false },
+      { x: 1192, y: 110, width: 80, height: 500, horizontal: false },
     ];
 
     for (const stand of stands) {
-      for (let i = 0; i < stand.count; i++) {
-        const y = stand.y(i);
+      for (let i = 0; i < 105; i += 1) {
+        const x = stand.x + ((i * 37) % stand.width);
+        const offsetY = (i * 53) % stand.height;
+        const baseY = stand.horizontal ? stand.y + offsetY : stand.y + offsetY;
         this.dots.push({
-          x: stand.x(i),
-          baseY: y,
-          color: CROWD_COLORS[i % CROWD_COLORS.length],
+          x,
+          baseY,
+          color: colors[i % colors.length],
           phase: i * 0.7,
-          arms: i % 11 === 0
         });
       }
     }
   }
+
   update(dt) {
     this.excitement = Math.max(0, this.excitement - 0.45 * dt);
   }
@@ -156,24 +162,26 @@ export class Crowd {
   }
 
   draw(ctx, time) {
-    const hype = this.excitement;
-    for (const dot of this.dots) {
-      const jump = hype > 0.05
-        ? Math.abs(Math.sin(time * 9 + dot.phase)) * 11 * hype
+    for (let i = 0; i < this.dots.length; i += 1) {
+      const dot = this.dots[i];
+      const jump = this.excitement > 0.05
+        ? Math.abs(Math.sin(time * 9 + dot.phase)) * 11 * this.excitement
         : Math.sin(time * 2 + dot.phase) * 1.6;
       const y = dot.baseY - jump;
-      ctx.fillStyle = dot.color;
+
       ctx.beginPath();
       ctx.arc(dot.x, y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = dot.color;
       ctx.fill();
-      if (hype > 0.5 && dot.arms) {
+
+      if (this.excitement > 0.62 && i % 21 === 0) {
         ctx.strokeStyle = dot.color;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(dot.x - 2.6, y - 2);
-        ctx.lineTo(dot.x - 4.4, y - 8);
-        ctx.moveTo(dot.x + 2.6, y - 2);
-        ctx.lineTo(dot.x + 4.4, y - 8);
+        ctx.moveTo(dot.x - 2, y - 2);
+        ctx.lineTo(dot.x - 5, y - 7);
+        ctx.moveTo(dot.x + 2, y - 2);
+        ctx.lineTo(dot.x + 5, y - 7);
         ctx.stroke();
       }
     }

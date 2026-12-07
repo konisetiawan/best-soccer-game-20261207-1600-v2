@@ -9,14 +9,15 @@ export class Sound {
   ensure() {
     if (this.ctx) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx();
-      const master = ctx.createGain();
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      const context = new AudioCtor();
+      const master = context.createGain();
       master.gain.value = 0.9;
-      master.connect(ctx.destination);
-      this.ctx = ctx;
+      master.connect(context.destination);
+      this.ctx = context;
       this.master = master;
-    } catch {
+    } catch (_) {
       this.ctx = null;
       this.master = null;
     }
@@ -24,126 +25,127 @@ export class Sound {
 
   unlock() {
     this.ensure();
-    if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try {
+        const pending = this.ctx.resume();
+        if (pending && pending.catch) pending.catch(() => {});
+      } catch (_) {}
+    }
   }
 
-  _tone(freq, dur, type = 'sine', gain = 0.1, slideTo = null) {
+  #tone(freq, dur, type, gain, slideTo) {
     if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (slideTo !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), now + dur);
+    const oscillator = this.ctx.createOscillator();
+    const envelope = this.ctx.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, now);
+    if (slideTo !== undefined) {
+      oscillator.frequency.linearRampToValueAtTime(slideTo, now + dur);
     }
-    const peak = Math.max(0.0002, gain);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peak, now + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(env);
-    env.connect(this.master);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(gain, 0.0002), now + 0.01);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    oscillator.connect(envelope);
+    envelope.connect(this.master);
+    oscillator.start(now);
+    oscillator.stop(now + dur + 0.01);
   }
-  _noise(dur, filterFreq, gain, type) {
-    const rate = this.ctx.sampleRate;
-    const len = Math.max(1, Math.floor(rate * dur));
-    const buf = this.ctx.createBuffer(1, len, rate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+
+  #noise(dur, filterFreq, gain, type, swell = false) {
+    if (!this.ctx || !this.master) return;
+    const size = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buffer = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
+
+    const source = this.ctx.createBufferSource();
     const filter = this.ctx.createBiquadFilter();
-    filter.type = type || 'bandpass';
-    filter.frequency.value = filterFreq;
-    const g = this.ctx.createGain();
+    const envelope = this.ctx.createGain();
     const now = this.ctx.currentTime;
-    const peak = Math.max(0.0001, gain);
-    if (dur > 0.5) {
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(peak, now + dur * 0.4);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    source.buffer = buffer;
+    filter.type = type;
+    filter.frequency.setValueAtTime(filterFreq, now);
+    if (swell) {
+      envelope.gain.setValueAtTime(0.0001, now);
+      envelope.gain.linearRampToValueAtTime(gain, now + dur * 0.4);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     } else {
-      g.gain.setValueAtTime(peak, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      envelope.gain.setValueAtTime(0.0001, now);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(gain, 0.0002), now + 0.01);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     }
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.master);
-    src.start(now);
-    src.stop(now + dur);
+    source.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(this.master);
+    source.start(now);
+    source.stop(now + dur + 0.01);
   }
 
   whistle() {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    this._tone(2350, 0.16, 'square', 0.12);
-    setTimeout(() => {
-      if (!this.ctx || this.muted) return;
-      this._tone(1950, 0.3, 'square', 0.12);
-    }, 160);
+    this.#tone(2350, 0.16, 'square', 0.12);
+    setTimeout(() => this.#tone(1950, 0.3, 'square', 0.12), 160);
   }
 
   kick(power) {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    const p = Math.max(0, Math.min(1, power));
-    this._tone(130, 0.12, 'sine', 0.25 + 0.3 * p, 48);
-    this._noise(0.08, 900, 0.2, 'lowpass');
+    const strength = Math.max(0, Math.min(1, power));
+    this.#tone(130, 0.12, 'sine', 0.25 + 0.3 * strength, 48);
+    this.#noise(0.08, 900, 0.2, 'lowpass');
   }
 
   passTick() {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    this._tone(760, 0.05, 'triangle', 0.12);
+    this.#tone(760, 0.05, 'triangle', 0.12);
   }
 
   postClang() {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    this._tone(620, 0.2, 'square', 0.14);
-    this._tone(932, 0.16, 'square', 0.08);
+    this.#tone(620, 0.2, 'square', 0.14);
+    this.#tone(932, 0.16, 'square', 0.08);
   }
 
   cheer() {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    this._noise(1.5, 1100, 0.5, 'bandpass');
+    this.#noise(1.5, 1100, 0.5, 'bandpass', true);
   }
 
   horn() {
     this.ensure();
     if (!this.ctx || this.muted) return;
-    this._tone(175, 0.85, 'sawtooth', 0.22, 150);
+    this.#tone(175, 0.85, 'sawtooth', 0.22, 150);
   }
 
   startMurmur() {
-    if (this.murmurStarted) return;
     this.ensure();
-    if (!this.ctx || this.muted) return;
-    const rate = this.ctx.sampleRate;
-    const len = Math.floor(rate * 2);
-    const buf = this.ctx.createBuffer(1, len, rate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
+    if (!this.ctx || this.muted || this.murmurStarted) return;
+    const size = this.ctx.sampleRate;
+    const buffer = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
+    const source = this.ctx.createBufferSource();
     const filter = this.ctx.createBiquadFilter();
+    const bed = this.ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
     filter.type = 'lowpass';
     filter.frequency.value = 500;
-    const g = this.ctx.createGain();
-    g.gain.value = 0.018;
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.master);
-    src.start();
+    bed.gain.value = 0.018;
+    source.connect(filter);
+    filter.connect(bed);
+    bed.connect(this.master);
+    source.start();
     this.murmurStarted = true;
   }
 
   toggleMute() {
+    this.ensure();
     this.muted = !this.muted;
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.9;
     return this.muted;
